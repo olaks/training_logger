@@ -1,4 +1,4 @@
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +6,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/backup_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_theme.dart';
+import '../../update/app_update.dart';
 import '../../utils/format_utils.dart';
 import '../../utils/pick_text_file.dart';
 import '../../utils/share_file.dart';
@@ -28,6 +29,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final status    = ref.watch(backupProvider);
     final themeIdx  = ref.watch(themeIndexProvider);
     final hasData   = (ref.watch(workoutDatesProvider).value ?? []).isNotEmpty;
+    final version   = ref.watch(thisBuildProvider).value?.version;
 
     return Scaffold(
       appBar: AppBar(
@@ -85,9 +87,95 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             subtitle: const Text('Saved videos and links'),
             onTap: () => context.push('/inspirations'),
           ),
+
+          // The web app is always the latest.
+          if (!kIsWeb) ...[
+            const Divider(height: 32),
+            const _SectionLabel('ABOUT'),
+            ListTile(
+              key:      const ValueKey('check-for-updates'),
+              leading:  const Icon(Icons.system_update),
+              title:    const Text('Check for updates'),
+              subtitle: Text(version == null ? ' ' : 'Version $version'),
+              enabled:  !_busy,
+              onTap:    _checkForUpdates,
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  /// Asks GitHub for the latest release and, when it's newer, offers it:
+  /// on Android downloaded and handed to the installer, elsewhere its page.
+  Future<void> _checkForUpdates() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final updater   = ref.read(updaterProvider);
+    setState(() => _busy = true);
+    final ThisBuild build;
+    final Release   release;
+    try {
+      build   = await ref.read(thisBuildProvider.future);
+      release = await updater.latest();
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text("Couldn't check for updates: $e")));
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!isNewer(release.version, build.version)) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Version ${build.version} is the latest')));
+      return;
+    }
+    if (!mounted) return;
+    final installs = build.installs && release.apk != null;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key:     const ValueKey('update-available'),
+        title:   Text('Version ${release.version} is available'),
+        content: Text(installs
+            ? 'This is ${build.version}. Download and install the new '
+              'version? Your training history stays.'
+            : 'This is ${build.version}. Get the new version from its '
+              'release page.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(installs ? 'Update' : 'Open release page'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    if (!installs) {
+      await updater.openPage(release.page);
+      return;
+    }
+
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final progress  = ValueNotifier<double?>(null);
+    setState(() => _busy = true);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DownloadDialog(release.version, progress),
+    );
+    try {
+      await updater.install(release, (done) => progress.value = done);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Update failed: $e')));
+    } finally {
+      navigator.pop();
+      progress.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _exportBackup() async {
@@ -180,6 +268,36 @@ String backupStatusText(BackupStatus status, DateTime now, bool hasData) {
   if (days < kBackupStaleDays) return 'Backed up $days days ago.';
   return 'Last backup was $days days ago. Anything logged since then exists '
       'only on this device.';
+}
+
+// ── Updating ──────────────────────────────────────────────────────────────────
+
+/// How far the update's download is; it can't be dismissed, and closes
+/// itself once the installer takes over.
+class _DownloadDialog extends StatelessWidget {
+  final String                   version;
+  final ValueListenable<double?> progress;
+  const _DownloadDialog(this.version, this.progress);
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Updating'),
+          content: ValueListenableBuilder<double?>(
+            valueListenable: progress,
+            builder: (context, done, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Downloading $version'),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(value: done),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 // ── Shared bits ───────────────────────────────────────────────────────────────

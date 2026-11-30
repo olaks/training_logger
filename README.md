@@ -93,6 +93,7 @@ A climbing and strength training logger for Android, iOS, and Linux.
 | **Web browser** | Open **https://olaks.github.io/training_logger/** in any browser |
 
 > **Android first install:** allow *Install from unknown sources* in Settings → Security if prompted.  
+> **Android updates:** Settings → *Check for updates* downloads a newer release and opens the installer; your history is kept.  
 > **iOS:** must use Safari — Chrome/Firefox on iOS cannot install PWAs.  
 > **Linux:** requires GTK3 (`libgtk-3-0`), which is installed by default on most desktop distros.
 

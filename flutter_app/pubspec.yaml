@@ -53,6 +53,11 @@ dependencies:
   # External-URL launching for the Inspirations page
   url_launcher: ^6.3.0
 
+  # Check for updates (lib/update/): this build's version, and GitHub's
+  # latest release and its APK. Both were already pulled in transitively.
+  package_info_plus: ^9.0.1
+  http: ^1.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
