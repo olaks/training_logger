@@ -65,6 +65,7 @@ class HomeScreen extends ConsumerWidget {
                   ref.read(selectedDateProvider.notifier).shiftDays(1),
               onCalendar: () => _openCalendar(context, ref, selected, woDates),
               onInspirations: () => context.push('/inspirations'),
+              onSettings: () => context.push('/settings'),
               onSaveAsWorkout: loggedCatIds.isEmpty
                   ? null
                   : () => _saveDayAsWorkout(context, ref, selected, dateStr,
@@ -763,7 +764,7 @@ class _SectionHeader extends StatelessWidget {
 
 class _DayNavBar extends StatelessWidget {
   final DateTime selected;
-  final VoidCallback onPrev, onNext, onCalendar, onInspirations;
+  final VoidCallback onPrev, onNext, onCalendar, onInspirations, onSettings;
   /// Null when nothing is logged on this day — the action is then hidden.
   final VoidCallback? onSaveAsWorkout;
   const _DayNavBar(
@@ -772,6 +773,7 @@ class _DayNavBar extends StatelessWidget {
       required this.onNext,
       required this.onCalendar,
       required this.onInspirations,
+      required this.onSettings,
       this.onSaveAsWorkout});
 
   String get _label {
@@ -793,18 +795,22 @@ class _DayNavBar extends StatelessWidget {
           Expanded(
             child: GestureDetector(
               onTap: onCalendar,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(_label,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.bold,
-                          letterSpacing: 1)),
-                  const SizedBox(width: 6),
-                  Icon(Icons.calendar_month,
-                      size: 17,
-                      color: Theme.of(context).colorScheme.primary),
-                ],
+              // Shrinks a long date rather than overflow on a narrow phone.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_label,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.bold,
+                            letterSpacing: 1)),
+                    const SizedBox(width: 6),
+                    Icon(Icons.calendar_month,
+                        size: 17,
+                        color: Theme.of(context).colorScheme.primary),
+                  ],
+                ),
               ),
             ),
           ),
@@ -812,8 +818,16 @@ class _DayNavBar extends StatelessWidget {
           IconButton(
             onPressed: onInspirations,
             tooltip: 'Inspirations',
+            visualDensity: VisualDensity.compact,
             icon: Icon(Icons.lightbulb_outline,
                 color: Theme.of(context).colorScheme.primary),
+          ),
+          IconButton(
+            onPressed: onSettings,
+            tooltip: 'Settings',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.settings_outlined,
+                color: Colors.white.withValues(alpha: 0.7)),
           ),
           if (onSaveAsWorkout != null)
             PopupMenuButton<void>(

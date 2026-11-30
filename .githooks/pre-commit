@@ -4,5 +4,10 @@
 # Skip once with `git commit --no-verify`.
 set -euo pipefail
 if git diff --cached --name-only | grep -q '^flutter_app/'; then
-  exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
+  top="$(git rev-parse --show-toplevel)"
+  # Git hands a hook its repository through GIT_DIR and friends. Flutter
+  # works out its own version with git in its SDK folder, and from a
+  # worktree those point it at this repository instead ("0.0.0-unknown").
+  unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+  exec "$top/scripts/check.sh"
 fi
